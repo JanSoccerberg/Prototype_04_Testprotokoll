@@ -1,0 +1,16 @@
+# Environment
+.env
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Outputs (keep folder, ignore contents)
+outputs/results/*.json
+outputs/configs/*.yaml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo

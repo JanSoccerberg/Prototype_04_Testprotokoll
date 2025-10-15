@@ -1,0 +1,25 @@
+# Voice Agent Conversation Examples
+# Simuliert was ein User zum ElevenLabs Voice Agent sagen würde
+
+short:
+  name: "Kurz & Knapp"
+  text: |
+    Ich bin 17, spiele Mittelfeld und trainiere 3x pro Woche. Ich möchte meine Ballkontrolle verbessern.
+
+detailed:
+  name: "Detailliert"
+  text: |
+    Hallo! Ich bin 17 Jahre alt und spiele seit 3 Jahren im Mittelfeld bei meinem Verein.
+    Momentan trainiere ich 3x pro Woche für jeweils 60 Minuten.
+    Mein größtes Ziel ist es, meine Ballkontrolle zu verbessern, besonders mit dem linken Fuß - das ist definitiv meine Schwäche.
+    Ich habe manchmal Probleme mit schnellen Richtungswechseln und möchte agiler werden.
+    Kannst du mir einen Trainingsplan erstellen, der mir dabei hilft?
+
+with_questions:
+  name: "Mit Fragen"
+  text: |
+    Hey! Ich brauche einen Trainingsplan für Fußball.
+    Ich bin 17 und spiele im Mittelfeld.
+    Was brauchst du noch von mir um einen guten Plan zu erstellen?
+    Ich habe 3x pro Woche Zeit, jeweils so 60 Minuten.
+    Reicht das?
