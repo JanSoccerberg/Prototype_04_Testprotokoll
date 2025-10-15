@@ -1,25 +1,66 @@
-# Voice Agent Conversation Examples
-# Simuliert was ein User zum ElevenLabs Voice Agent sagen würde
+# Voice Agent Output Examples
+# JSON Format wie es vom ElevenLabs Voice Agent zurückkommt
 
-short:
-  name: "Kurz & Knapp"
-  text: |
-    Ich bin 17, spiele Mittelfeld und trainiere 3x pro Woche. Ich möchte meine Ballkontrolle verbessern.
+jan_ausdauer:
+  name: "Jan - Ausdauer & Team Events"
+  json: |
+    {
+      "fitness_feel": "7",
+      "environment": "[\"Gym\",\"Field\"]",
+      "goals": "[\"Ausdauer\"]",
+      "availability": "[{\"day\":\"Tue\",\"time\":\"15:00\",\"duration_min\":60},{\"day\":\"Fri\",\"time\":\"18:00\",\"duration_min\":60},{\"day\":\"Sun\",\"time\":\"11:00\",\"duration_min\":60}]",
+      "equipment": "[\"Gewichte\"]",
+      "injuries": "[]",
+      "sleep_hours": "8",
+      "stress_level": "5",
+      "team_events": "[{\"type\":\"training\",\"day\":\"Mon\",\"time\":\"19:00\"},{\"type\":\"training\",\"day\":\"Wed\",\"time\":\"19:00\"},{\"type\":\"training\",\"day\":\"Thu\",\"time\":\"19:00\"},{\"type\":\"match\",\"day\":\"Sat\",\"time\":\"11:00\"}]",
+      "notes": ""
+    }
 
-detailed:
-  name: "Detailliert"
-  text: |
-    Hallo! Ich bin 17 Jahre alt und spiele seit 3 Jahren im Mittelfeld bei meinem Verein.
-    Momentan trainiere ich 3x pro Woche für jeweils 60 Minuten.
-    Mein größtes Ziel ist es, meine Ballkontrolle zu verbessern, besonders mit dem linken Fuß - das ist definitiv meine Schwäche.
-    Ich habe manchmal Probleme mit schnellen Richtungswechseln und möchte agiler werden.
-    Kannst du mir einen Trainingsplan erstellen, der mir dabei hilft?
+beginner_teen:
+  name: "Beginner Teen - Ballkontrolle"
+  json: |
+    {
+      "fitness_feel": "5",
+      "environment": "[\"Field\"]",
+      "goals": "[\"Ballkontrolle\",\"Linker Fuß\"]",
+      "availability": "[{\"day\":\"Mon\",\"time\":\"16:00\",\"duration_min\":60},{\"day\":\"Wed\",\"time\":\"16:00\",\"duration_min\":60},{\"day\":\"Sat\",\"time\":\"10:00\",\"duration_min\":90}]",
+      "equipment": "[\"Ball\",\"Hütchen\"]",
+      "injuries": "[]",
+      "sleep_hours": "7",
+      "stress_level": "3",
+      "team_events": "[{\"type\":\"training\",\"day\":\"Tue\",\"time\":\"18:00\"},{\"type\":\"training\",\"day\":\"Thu\",\"time\":\"18:00\"}]",
+      "notes": "Anfänger, seit 1 Jahr aktiv"
+    }
 
-with_questions:
-  name: "Mit Fragen"
-  text: |
-    Hey! Ich brauche einen Trainingsplan für Fußball.
-    Ich bin 17 und spiele im Mittelfeld.
-    Was brauchst du noch von mir um einen guten Plan zu erstellen?
-    Ich habe 3x pro Woche Zeit, jeweils so 60 Minuten.
-    Reicht das?
+advanced_striker:
+  name: "Advanced Striker - Speed & Abschluss"
+  json: |
+    {
+      "fitness_feel": "8",
+      "environment": "[\"Gym\",\"Field\",\"Track\"]",
+      "goals": "[\"Geschwindigkeit\",\"Abschlussstärke\",\"Explosivität\"]",
+      "availability": "[{\"day\":\"Mon\",\"time\":\"07:00\",\"duration_min\":90},{\"day\":\"Tue\",\"time\":\"19:00\",\"duration_min\":60},{\"day\":\"Thu\",\"time\":\"07:00\",\"duration_min\":90},{\"day\":\"Sat\",\"time\":\"14:00\",\"duration_min\":120}]",
+      "equipment": "[\"Gewichte\",\"Sprungseile\",\"Widerstandsbänder\"]",
+      "injuries": "[]",
+      "sleep_hours": "9",
+      "stress_level": "4",
+      "team_events": "[{\"type\":\"training\",\"day\":\"Wed\",\"time\":\"19:00\"},{\"type\":\"training\",\"day\":\"Fri\",\"time\":\"19:00\"},{\"type\":\"match\",\"day\":\"Sun\",\"time\":\"15:00\"}]",
+      "notes": "10+ Jahre Erfahrung, Leistungsspieler"
+    }
+
+recovery_focus:
+  name: "Recovery nach Verletzung"
+  json: |
+    {
+      "fitness_feel": "4",
+      "environment": "[\"Home\",\"Gym\"]",
+      "goals": "[\"Rehabilitation\",\"Fitness aufbauen\"]",
+      "availability": "[{\"day\":\"Mon\",\"time\":\"10:00\",\"duration_min\":45},{\"day\":\"Wed\",\"time\":\"10:00\",\"duration_min\":45},{\"day\":\"Fri\",\"time\":\"10:00\",\"duration_min\":45}]",
+      "equipment": "[\"Theraband\",\"Gymnastikball\"]",
+      "injuries": "[{\"type\":\"Sprunggelenk\",\"severity\":\"leicht\",\"since\":\"2 Wochen\"}]",
+      "sleep_hours": "8",
+      "stress_level": "6",
+      "team_events": "[]",
+      "notes": "Langsam wieder einsteigen, kein volles Training"
+    }

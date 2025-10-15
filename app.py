@@ -414,11 +414,11 @@ with col1:
     )
 
 # -------------------------
-# COLUMN 2: Voice Input
+# COLUMN 2: Voice Agent Output
 # -------------------------
 with col2:
-    st.subheader("🎤 Voice Agent Conversation")
-    st.caption("Was sagt der User zum Voice Agent?")
+    st.subheader("🎤 Voice Agent Output")
+    st.caption("JSON Output vom ElevenLabs Voice Agent")
 
     # Voice Example Dropdown
     current_voice_example = st.selectbox(
@@ -431,15 +431,15 @@ with col2:
     # Auto-Fill Logic
     if current_voice_example != st.session_state.prev_voice_example:
         if current_voice_example != 'custom':
-            st.session_state.voice_input_text = voice_examples[current_voice_example]['text']
+            st.session_state.voice_input_text = voice_examples[current_voice_example]['json']
         st.session_state.prev_voice_example = current_voice_example
 
-    # Voice Input Text Area
+    # Voice Agent Output Text Area
     voice_text = st.text_area(
-        'Voice Input',
+        'Voice Agent Output (JSON)',
         key='voice_input_text',
         height=200,
-        placeholder='Was würde der User zum Voice Agent sagen?'
+        placeholder='{"fitness_feel": "7", "environment": "[\\"Gym\\",\\"Field\\"]", ...}'
     )
 
     # Include Profile Checkbox
