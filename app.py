@@ -13,7 +13,13 @@ import time
 from src.agents.gemini_agent import GeminiAgent
 from src.agents.openai_agent import OpenAIAgent
 from src.utils.prompt_builder import build_user_prompt, format_profile_display
-from src.utils.file_manager import load_yaml_file, save_config_yaml, save_result_json
+from src.utils.file_manager import (
+    load_yaml_file, save_config_yaml, save_result_json,
+    load_custom_data, add_custom_prompt, delete_custom_prompt, update_custom_prompt,
+    add_custom_profile, delete_custom_profile, update_custom_profile,
+    add_custom_voice_output, delete_custom_voice_output, update_custom_voice_output,
+    delete_default_prompt, delete_default_voice_output
+)
 
 # =====================================================================
 # PAGE CONFIG
@@ -59,9 +65,10 @@ def load_prompts_and_examples():
     """Lädt System Prompts und Voice Examples aus YAML Files"""
     system_prompts = load_yaml_file('prompts/system_prompts.yaml')
     voice_examples = load_yaml_file('prompts/voice_examples.yaml')
-    return system_prompts, voice_examples
+    custom_data = load_custom_data()
+    return system_prompts, voice_examples, custom_data
 
-system_prompts, voice_examples = load_prompts_and_examples()
+system_prompts, voice_examples, custom_data = load_prompts_and_examples()
 
 # =====================================================================
 # CONSTANTS & PRESETS
@@ -108,15 +115,20 @@ PROFILE_PRESETS = {
     }
 }
 
+# Merge custom data with defaults (nach PROFILE_PRESETS Definition)
+all_prompts = {**system_prompts, **custom_data.get('custom_prompts', {})}
+all_voice_examples = {**voice_examples, **custom_data.get('custom_voice_outputs', {})}
+all_profiles = {**PROFILE_PRESETS, **custom_data.get('custom_profiles', {})}
+
 # Model Configurations
 MODEL_CONFIGS = {
-    'gemini-1.5-pro': {
-        'name': 'Gemini 1.5 Pro',
+    'gemini-2.5-flash': {
+        'name': 'Gemini 2.5 Flash',
         'agent_class': GeminiAgent,
         'requires_key': 'GOOGLE_API_KEY'
     },
-    'gemini-1.5-flash': {
-        'name': 'Gemini 1.5 Flash',
+    'gemini-2.0-flash-exp': {
+        'name': 'Gemini 2.0 Flash Experimental',
         'agent_class': GeminiAgent,
         'requires_key': 'GOOGLE_API_KEY'
     },
@@ -195,6 +207,16 @@ def init_session_state():
     # UI State
     if 'show_comparison_modal' not in st.session_state:
         st.session_state.show_comparison_modal = False
+    if 'show_manage_modal' not in st.session_state:
+        st.session_state.show_manage_modal = False
+
+    # Edit Mode State
+    if 'editing_mode' not in st.session_state:
+        st.session_state.editing_mode = False
+    if 'editing_item_key' not in st.session_state:
+        st.session_state.editing_item_key = None
+    if 'editing_item_type' not in st.session_state:
+        st.session_state.editing_item_type = None  # 'prompt', 'profile', 'voice'
 
 init_session_state()
 
@@ -296,7 +318,7 @@ with st.sidebar:
         "Choose Model",
         options=list(MODEL_CONFIGS.keys()),
         format_func=lambda x: MODEL_CONFIGS[x]['name'],
-        index=0  # Gemini 1.5 Pro default
+        index=0  # Gemini 2.5 Flash default
     )
 
     st.divider()
@@ -356,15 +378,15 @@ with col1:
     # Profile Preset Dropdown
     current_profile_preset = st.selectbox(
         'Quick Load Profile',
-        options=list(PROFILE_PRESETS.keys()),
-        format_func=lambda x: PROFILE_PRESETS[x]['name'],
+        options=list(all_profiles.keys()),
+        format_func=lambda x: all_profiles[x]['name'],
         key='selected_profile_preset'
     )
 
     # Auto-Fill Logic (Preset Change Detection)
     if current_profile_preset != st.session_state.prev_profile_preset:
         if current_profile_preset != 'custom':
-            preset_data = PROFILE_PRESETS[current_profile_preset]['data']
+            preset_data = all_profiles[current_profile_preset]['data']
             st.session_state.profile_age = preset_data['age']
             st.session_state.profile_position = preset_data['position']
             st.session_state.profile_experience = preset_data['experience']
@@ -423,15 +445,15 @@ with col2:
     # Voice Example Dropdown
     current_voice_example = st.selectbox(
         'Load Example',
-        options=['custom'] + list(voice_examples.keys()),
-        format_func=lambda x: voice_examples[x]['name'] if x != 'custom' else 'Custom',
+        options=['custom'] + list(all_voice_examples.keys()),
+        format_func=lambda x: all_voice_examples[x]['name'] if x != 'custom' else 'Custom',
         key='selected_voice_example'
     )
 
     # Auto-Fill Logic
     if current_voice_example != st.session_state.prev_voice_example:
         if current_voice_example != 'custom':
-            st.session_state.voice_input_text = voice_examples[current_voice_example]['json']
+            st.session_state.voice_input_text = all_voice_examples[current_voice_example]['json']
         st.session_state.prev_voice_example = current_voice_example
 
     # Voice Agent Output Text Area
@@ -458,14 +480,14 @@ with col3:
     # Prompt Template Dropdown
     current_prompt_template = st.selectbox(
         'Load Prompt Template',
-        options=list(system_prompts.keys()),
-        format_func=lambda x: system_prompts[x]['name'],
+        options=list(all_prompts.keys()),
+        format_func=lambda x: all_prompts[x]['name'],
         key='selected_prompt_template'
     )
 
     # Auto-Fill Logic
     if current_prompt_template != st.session_state.prev_prompt_template:
-        st.session_state.system_prompt_text = system_prompts[current_prompt_template]['prompt']
+        st.session_state.system_prompt_text = all_prompts[current_prompt_template]['prompt']
         st.session_state.prev_prompt_template = current_prompt_template
 
     # System Prompt Text Area (large)
@@ -507,7 +529,7 @@ st.code(preview_prompt, language='text')
 
 st.divider()
 
-button_col1, button_col2, button_col3 = st.columns([2, 2, 2])
+button_col1, button_col2, button_col3, button_col4 = st.columns([2, 2, 2, 2])
 
 with button_col1:
     generate_clicked = st.button('🚀 Generate Training Plan', type='primary', use_container_width=True)
@@ -517,6 +539,9 @@ with button_col2:
 
 with button_col3:
     save_config_clicked = st.button('💾 Save Configuration', use_container_width=True)
+
+with button_col4:
+    manage_custom_clicked = st.button('⚙️ Manage Custom Items', use_container_width=True)
 
 # =====================================================================
 # GENERATE BUTTON LOGIC
@@ -608,16 +633,16 @@ if st.session_state.show_comparison_modal:
     compare_col1, compare_col2, compare_col3, compare_col4 = st.columns(4)
 
     with compare_col1:
-        if st.checkbox('Gemini 1.5 Pro', value=True, key='compare_gemini_pro'):
-            compare_models.append('gemini-1.5-pro')
+        if st.checkbox('Gemini 2.5 Flash', value=True, key='compare_gemini_25_flash'):
+            compare_models.append('gemini-2.5-flash')
 
     with compare_col2:
         if st.checkbox('GPT-4o', value=True, key='compare_gpt4o'):
             compare_models.append('gpt-4o')
 
     with compare_col3:
-        if st.checkbox('Gemini 1.5 Flash', key='compare_gemini_flash'):
-            compare_models.append('gemini-1.5-flash')
+        if st.checkbox('Gemini 2.0 Flash Exp', key='compare_gemini_20_flash'):
+            compare_models.append('gemini-2.0-flash-exp')
 
     with compare_col4:
         if st.checkbox('GPT-4 Turbo', key='compare_gpt4turbo'):
@@ -666,6 +691,365 @@ if st.session_state.show_comparison_modal:
         if st.button('Cancel', use_container_width=True):
             st.session_state.show_comparison_modal = False
             st.rerun()
+
+# =====================================================================
+# MANAGE CUSTOM ITEMS MODE
+# =====================================================================
+
+if manage_custom_clicked:
+    st.session_state.show_manage_modal = True
+    st.rerun()
+
+if st.session_state.show_manage_modal:
+    st.divider()
+    st.subheader("⚙️ Manage Custom Items")
+
+    tab1, tab2, tab3 = st.tabs(["📝 Custom Prompts", "👤 Custom Profiles", "🎤 Custom Voice Outputs"])
+
+    # ========== TAB 1: Custom Prompts ==========
+    with tab1:
+        # Check if we're editing a prompt
+        is_editing_prompt = st.session_state.editing_mode and st.session_state.editing_item_type == 'prompt'
+
+        if is_editing_prompt:
+            st.write("**✏️ Edit Custom Prompt**")
+            # Load existing data
+            existing_data = custom_data.get('custom_prompts', {}).get(st.session_state.editing_item_key, {})
+            default_key = st.session_state.editing_item_key
+            default_name = existing_data.get('name', '')
+            default_text = existing_data.get('prompt', '')
+        else:
+            st.write("**➕ Create New Custom Prompt**")
+            default_key = ''
+            default_name = ''
+            default_text = ''
+
+        new_prompt_col1, new_prompt_col2 = st.columns([1, 3])
+
+        with new_prompt_col1:
+            new_prompt_key = st.text_input("Prompt ID (Key)", key='new_prompt_key', value=default_key, placeholder='my_custom_prompt')
+            new_prompt_name = st.text_input("Display Name", key='new_prompt_name', value=default_name, placeholder='My Custom Prompt')
+
+        with new_prompt_col2:
+            new_prompt_text = st.text_area("Prompt Text", key='new_prompt_text', value=default_text, height=150, placeholder='Du bist ein...')
+
+        # Action buttons
+        btn_col1, btn_col2 = st.columns(2)
+        with btn_col1:
+            if is_editing_prompt:
+                if st.button("💾 Save Changes", type='primary', use_container_width=True):
+                    if new_prompt_key and new_prompt_name and new_prompt_text:
+                        try:
+                            update_custom_prompt(st.session_state.editing_item_key, new_prompt_key, new_prompt_name, new_prompt_text)
+                            st.success(f"✅ Prompt '{new_prompt_name}' aktualisiert!")
+                            st.session_state.editing_mode = False
+                            st.session_state.editing_item_key = None
+                            st.session_state.editing_item_type = None
+                            st.cache_data.clear()
+                            time.sleep(0.5)
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"❌ Fehler: {str(e)}")
+                    else:
+                        st.warning("⚠️ Bitte alle Felder ausfüllen")
+            else:
+                if st.button("➕ Add Custom Prompt", type='primary', use_container_width=True):
+                    if new_prompt_key and new_prompt_name and new_prompt_text:
+                        try:
+                            add_custom_prompt(new_prompt_key, new_prompt_name, new_prompt_text)
+                            st.success(f"✅ Prompt '{new_prompt_name}' hinzugefügt!")
+                            st.cache_data.clear()
+                            time.sleep(0.5)
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"❌ Fehler: {str(e)}")
+                    else:
+                        st.warning("⚠️ Bitte alle Felder ausfüllen")
+
+        with btn_col2:
+            if is_editing_prompt:
+                if st.button("❌ Cancel", use_container_width=True):
+                    st.session_state.editing_mode = False
+                    st.session_state.editing_item_key = None
+                    st.session_state.editing_item_type = None
+                    st.rerun()
+
+        st.divider()
+        st.write("**Existing Prompts**")
+
+        # Custom Prompts
+        custom_prompts = custom_data.get('custom_prompts', {})
+        if custom_prompts:
+            st.write("*Custom Prompts:*")
+            for key, prompt_data in custom_prompts.items():
+                with st.expander(f"🔵 {prompt_data['name']} ({key})"):
+                    st.code(prompt_data['prompt'][:200] + "..." if len(prompt_data['prompt']) > 200 else prompt_data['prompt'])
+
+                    action_col1, action_col2 = st.columns(2)
+                    with action_col1:
+                        if st.button(f"✏️ Edit", key=f'edit_custom_prompt_{key}', use_container_width=True):
+                            st.session_state.editing_mode = True
+                            st.session_state.editing_item_key = key
+                            st.session_state.editing_item_type = 'prompt'
+                            st.rerun()
+                    with action_col2:
+                        if st.button(f"🗑️ Delete", key=f'delete_custom_prompt_{key}', use_container_width=True):
+                            delete_custom_prompt(key)
+                            st.success(f"✅ Prompt '{prompt_data['name']}' gelöscht!")
+                            st.cache_data.clear()
+                            time.sleep(0.5)
+                            st.rerun()
+
+        # Default Prompts
+        st.write("*Default Prompts:*")
+        for key, prompt_data in system_prompts.items():
+            with st.expander(f"⚪ {prompt_data['name']} ({key})"):
+                st.code(prompt_data['prompt'][:200] + "..." if len(prompt_data['prompt']) > 200 else prompt_data['prompt'])
+                if st.button(f"🗑️ Delete Default", key=f'delete_default_prompt_{key}', use_container_width=True):
+                    delete_default_prompt(key)
+                    st.success(f"✅ Default Prompt '{prompt_data['name']}' gelöscht!")
+                    st.cache_data.clear()
+                    time.sleep(0.5)
+                    st.rerun()
+
+    # ========== TAB 2: Custom Profiles ==========
+    with tab2:
+        # Check if we're editing a profile
+        is_editing_profile = st.session_state.editing_mode and st.session_state.editing_item_type == 'profile'
+
+        if is_editing_profile:
+            st.write("**✏️ Edit Custom Profile**")
+            # Load existing data
+            existing_data = custom_data.get('custom_profiles', {}).get(st.session_state.editing_item_key, {})
+            default_key = st.session_state.editing_item_key
+            default_name = existing_data.get('name', '')
+            default_data = existing_data.get('data', {})
+            default_age = default_data.get('age', 20)
+            default_position = default_data.get('position', '')
+            default_experience = default_data.get('experience', '')
+            default_time = default_data.get('time_per_week', '')
+            default_goals = default_data.get('goals', '')
+            default_weaknesses = default_data.get('weaknesses', '')
+        else:
+            st.write("**➕ Create New Custom Profile**")
+            default_key = ''
+            default_name = ''
+            default_age = 20
+            default_position = ''
+            default_experience = ''
+            default_time = ''
+            default_goals = ''
+            default_weaknesses = ''
+
+        profile_col1, profile_col2 = st.columns(2)
+
+        with profile_col1:
+            new_profile_key = st.text_input("Profile ID (Key)", key='new_profile_key', value=default_key, placeholder='my_profile')
+            new_profile_name = st.text_input("Display Name", key='new_profile_name', value=default_name, placeholder='My Profile')
+            new_profile_age = st.number_input("Alter", min_value=10, max_value=40, value=default_age, key='new_profile_age')
+            new_profile_position = st.text_input("Position", key='new_profile_position', value=default_position, placeholder='Mittelfeld')
+            new_profile_experience = st.text_input("Erfahrung", key='new_profile_experience', value=default_experience, placeholder='5 Jahre')
+
+        with profile_col2:
+            new_profile_time = st.text_input("Zeit pro Woche", key='new_profile_time', value=default_time, placeholder='3x pro Woche')
+            new_profile_goals = st.text_area("Ziele", key='new_profile_goals', value=default_goals, height=80, placeholder='Ballkontrolle...')
+            new_profile_weaknesses = st.text_area("Schwächen", key='new_profile_weaknesses', value=default_weaknesses, height=80, placeholder='Linker Fuß...')
+
+        # Action buttons
+        btn_col1, btn_col2 = st.columns(2)
+        with btn_col1:
+            if is_editing_profile:
+                if st.button("💾 Save Changes", type='primary', use_container_width=True, key='save_profile'):
+                    if new_profile_key and new_profile_name:
+                        try:
+                            profile_data = {
+                                'age': new_profile_age,
+                                'position': new_profile_position,
+                                'experience': new_profile_experience,
+                                'time_per_week': new_profile_time,
+                                'goals': new_profile_goals,
+                                'weaknesses': new_profile_weaknesses
+                            }
+                            update_custom_profile(st.session_state.editing_item_key, new_profile_key, new_profile_name, profile_data)
+                            st.success(f"✅ Profile '{new_profile_name}' aktualisiert!")
+                            st.session_state.editing_mode = False
+                            st.session_state.editing_item_key = None
+                            st.session_state.editing_item_type = None
+                            st.cache_data.clear()
+                            time.sleep(0.5)
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"❌ Fehler: {str(e)}")
+                    else:
+                        st.warning("⚠️ Bitte Key und Name ausfüllen")
+            else:
+                if st.button("➕ Add Custom Profile", type='primary', use_container_width=True, key='add_profile'):
+                    if new_profile_key and new_profile_name:
+                        try:
+                            profile_data = {
+                                'age': new_profile_age,
+                                'position': new_profile_position,
+                                'experience': new_profile_experience,
+                                'time_per_week': new_profile_time,
+                                'goals': new_profile_goals,
+                                'weaknesses': new_profile_weaknesses
+                            }
+                            add_custom_profile(new_profile_key, new_profile_name, profile_data)
+                            st.success(f"✅ Profile '{new_profile_name}' hinzugefügt!")
+                            st.cache_data.clear()
+                            time.sleep(0.5)
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"❌ Fehler: {str(e)}")
+                    else:
+                        st.warning("⚠️ Bitte Key und Name ausfüllen")
+
+        with btn_col2:
+            if is_editing_profile:
+                if st.button("❌ Cancel", use_container_width=True, key='cancel_profile'):
+                    st.session_state.editing_mode = False
+                    st.session_state.editing_item_key = None
+                    st.session_state.editing_item_type = None
+                    st.rerun()
+
+        st.divider()
+        st.write("**Existing Custom Profiles**")
+
+        custom_profiles = custom_data.get('custom_profiles', {})
+        if not custom_profiles:
+            st.info("Keine Custom Profiles vorhanden")
+        else:
+            for key, profile_data in custom_profiles.items():
+                with st.expander(f"{profile_data['name']} ({key})"):
+                    st.write(f"**Alter:** {profile_data['data']['age']}")
+                    st.write(f"**Position:** {profile_data['data']['position']}")
+                    st.write(f"**Erfahrung:** {profile_data['data']['experience']}")
+
+                    action_col1, action_col2 = st.columns(2)
+                    with action_col1:
+                        if st.button(f"✏️ Edit", key=f'edit_profile_{key}', use_container_width=True):
+                            st.session_state.editing_mode = True
+                            st.session_state.editing_item_key = key
+                            st.session_state.editing_item_type = 'profile'
+                            st.rerun()
+                    with action_col2:
+                        if st.button(f"🗑️ Delete", key=f'delete_profile_{key}', use_container_width=True):
+                            delete_custom_profile(key)
+                            st.success(f"✅ Profile '{profile_data['name']}' gelöscht!")
+                            st.cache_data.clear()
+                            time.sleep(0.5)
+                            st.rerun()
+
+    # ========== TAB 3: Custom Voice Outputs ==========
+    with tab3:
+        # Check if we're editing a voice output
+        is_editing_voice = st.session_state.editing_mode and st.session_state.editing_item_type == 'voice'
+
+        if is_editing_voice:
+            st.write("**✏️ Edit Custom Voice Output**")
+            # Load existing data
+            existing_data = custom_data.get('custom_voice_outputs', {}).get(st.session_state.editing_item_key, {})
+            default_key = st.session_state.editing_item_key
+            default_name = existing_data.get('name', '')
+            default_json = existing_data.get('json', '')
+        else:
+            st.write("**➕ Create New Custom Voice Output**")
+            default_key = ''
+            default_name = ''
+            default_json = ''
+
+        voice_col1, voice_col2 = st.columns([1, 2])
+
+        with voice_col1:
+            new_voice_key = st.text_input("Voice ID (Key)", key='new_voice_key', value=default_key, placeholder='my_voice')
+            new_voice_name = st.text_input("Display Name", key='new_voice_name', value=default_name, placeholder='My Voice Output')
+
+        with voice_col2:
+            new_voice_json = st.text_area("JSON Output", key='new_voice_json', value=default_json, height=200, placeholder='{"fitness_feel": "7", ...}')
+
+        # Action buttons
+        btn_col1, btn_col2 = st.columns(2)
+        with btn_col1:
+            if is_editing_voice:
+                if st.button("💾 Save Changes", type='primary', use_container_width=True, key='save_voice'):
+                    if new_voice_key and new_voice_name and new_voice_json:
+                        try:
+                            update_custom_voice_output(st.session_state.editing_item_key, new_voice_key, new_voice_name, new_voice_json)
+                            st.success(f"✅ Voice Output '{new_voice_name}' aktualisiert!")
+                            st.session_state.editing_mode = False
+                            st.session_state.editing_item_key = None
+                            st.session_state.editing_item_type = None
+                            st.cache_data.clear()
+                            time.sleep(0.5)
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"❌ Fehler: {str(e)}")
+                    else:
+                        st.warning("⚠️ Bitte alle Felder ausfüllen")
+            else:
+                if st.button("➕ Add Custom Voice Output", type='primary', use_container_width=True, key='add_voice'):
+                    if new_voice_key and new_voice_name and new_voice_json:
+                        try:
+                            add_custom_voice_output(new_voice_key, new_voice_name, new_voice_json)
+                            st.success(f"✅ Voice Output '{new_voice_name}' hinzugefügt!")
+                            st.cache_data.clear()
+                            time.sleep(0.5)
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"❌ Fehler: {str(e)}")
+                    else:
+                        st.warning("⚠️ Bitte alle Felder ausfüllen")
+
+        with btn_col2:
+            if is_editing_voice:
+                if st.button("❌ Cancel", use_container_width=True, key='cancel_voice'):
+                    st.session_state.editing_mode = False
+                    st.session_state.editing_item_key = None
+                    st.session_state.editing_item_type = None
+                    st.rerun()
+
+        st.divider()
+        st.write("**Existing Voice Outputs**")
+
+        # Custom Voice Outputs
+        custom_voices = custom_data.get('custom_voice_outputs', {})
+        if custom_voices:
+            st.write("*Custom Voice Outputs:*")
+            for key, voice_data in custom_voices.items():
+                with st.expander(f"🔵 {voice_data['name']} ({key})"):
+                    st.code(voice_data['json'][:200] + "..." if len(voice_data['json']) > 200 else voice_data['json'])
+
+                    action_col1, action_col2 = st.columns(2)
+                    with action_col1:
+                        if st.button(f"✏️ Edit", key=f'edit_voice_{key}', use_container_width=True):
+                            st.session_state.editing_mode = True
+                            st.session_state.editing_item_key = key
+                            st.session_state.editing_item_type = 'voice'
+                            st.rerun()
+                    with action_col2:
+                        if st.button(f"🗑️ Delete", key=f'delete_custom_voice_{key}', use_container_width=True):
+                            delete_custom_voice_output(key)
+                            st.success(f"✅ Voice Output '{voice_data['name']}' gelöscht!")
+                            st.cache_data.clear()
+                            time.sleep(0.5)
+                            st.rerun()
+
+        # Default Voice Outputs
+        st.write("*Default Voice Outputs:*")
+        for key, voice_data in voice_examples.items():
+            with st.expander(f"⚪ {voice_data['name']} ({key})"):
+                st.code(voice_data['json'][:200] + "..." if len(voice_data['json']) > 200 else voice_data['json'])
+                if st.button(f"🗑️ Delete Default", key=f'delete_default_voice_{key}', use_container_width=True):
+                    delete_default_voice_output(key)
+                    st.success(f"✅ Default Voice Output '{voice_data['name']}' gelöscht!")
+                    st.cache_data.clear()
+                    time.sleep(0.5)
+                    st.rerun()
+
+    st.divider()
+    if st.button('✖️ Close Manager', use_container_width=True):
+        st.session_state.show_manage_modal = False
+        st.rerun()
 
 # =====================================================================
 # RESULTS DISPLAY

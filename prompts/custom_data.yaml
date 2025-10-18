@@ -1,0 +1,28 @@
+# Custom User Data
+# Hier werden vom User erstellte Prompts, Profile und Voice Outputs gespeichert
+
+custom_prompts: {}
+  # Beispiel:
+  # my_custom_prompt:
+  #   name: "Mein Custom Prompt"
+  #   prompt: |
+  #     Hier steht der Prompt Text...
+
+custom_profiles: {}
+  # Beispiel:
+  # my_profile:
+  #   name: "Mein Profil"
+  #   data:
+  #     age: 25
+  #     position: "Stürmer"
+  #     experience: "5 Jahre"
+  #     time_per_week: "4x pro Woche"
+  #     goals: "Schnelligkeit"
+  #     weaknesses: "Ausdauer"
+
+custom_voice_outputs: {}
+  # Beispiel:
+  # my_voice:
+  #   name: "Mein Voice Output"
+  #   json: |
+  #     {"fitness_feel": "7", ...}
